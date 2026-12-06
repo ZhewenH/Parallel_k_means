@@ -1,3 +1,4 @@
+# Synthetic mode dataset generation
 import sys
 import random
 
