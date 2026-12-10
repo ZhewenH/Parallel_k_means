@@ -54,9 +54,9 @@ Use `python main.py plot` to choose what to plot after a run. Replace `results/s
 python main.py plot results/synthetic_YYYYMMDD_HHMMSS --axis processors --visualize silhouette
 ```
 
-Use `--axis` to select `processors`, `clusters`, `points`, or `features`. Omit it to check all four axes. You can fix another setting with a filter such as `--clusters 3`.
+Use `--axis` to select `processors`, `clusters`, `points`, or `features` for timing figures. Omit it to check all four axes. You can fix another setting with a filter such as `--clusters 3`.
 
-Use `--visualize 0 1` to plot the first two features or `--visualize silhouette` to select the feature pair with the highest silhouette score. Cluster plots use PA1’s assignments.
+Use `--visualize 0 1` to plot the first two features or `--visualize silhouette` to select the feature pair with the highest silhouette score for visualizing the cluster assignments. Use `--visualize_sample 1000` to select 1000 data points for visualization. Cluster plots use PA1’s assignments.
 
 ## Output Structure
 
