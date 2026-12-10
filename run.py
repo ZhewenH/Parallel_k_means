@@ -4,10 +4,11 @@ import itertools
 import sys
 from os.path import relpath
 from pathlib import Path
-from tempfile import mkdtemp
 from dataset_generator import generate_dataset
 from dataset_processor import prepare_dataset
 from visualization import visualize_result
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 def parse_size(value): # deal with all case
     if value.lower() == "all": # case insensitive
@@ -17,7 +18,10 @@ def parse_size(value): # deal with all case
 def create_experiment_dir(project_dir, mode):
     results_root = project_dir / "results"
     results_root.mkdir(exist_ok=True)
-    return Path(mkdtemp(prefix=f"{mode}_", dir=results_root))
+    timestamp = datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%d_%H%M%S")
+    experiment_dir = results_root / f"{mode}_{timestamp}"
+    experiment_dir.mkdir()
+    return experiment_dir
 
 def read_txt(path):
     times = []
@@ -64,7 +68,8 @@ def add_run_arguments(parser):
                         help="row counts, or 'all' in file mode")
     parser.add_argument("--features", type=parse_size, nargs="+", default=[],
                         help="feature counts, or 'all' in file mode (up to 20)")
-    parser.add_argument("--header", action="store_true") # whether input file have row and feature header line
+    parser.add_argument("--header", choices=("dimensions", "names"),
+                        help="Whether input file have header and the header contains dataset dimensions or feature names.")
 
 
 def run_experiment(args, parser):
@@ -80,6 +85,10 @@ def run_experiment(args, parser):
         parser.error("Please choose more than 0 iterations!")
 
     dataset_shapes = itertools.product(data_points or [None], features or [None])
+    experiment_dir = create_experiment_dir(project_dir, args.mode)
+    dataset_dir = experiment_dir / "datasets"
+    dataset_dir.mkdir()
+    
     if args.mode == "file":
         if args.dataset is None:
             parser.error("Dataset path is required in file mode!")
@@ -89,7 +98,6 @@ def run_experiment(args, parser):
             parser.error("File format error, please use .csv!")
         if dataset.is_file() is False:
             parser.error("Can not find the file!")
-        experiment_dir = create_experiment_dir(project_dir, args.mode)
         datasets = []
         prepared_shapes = set()
         for data_point, feature in dataset_shapes:
@@ -97,7 +105,7 @@ def run_experiment(args, parser):
                 parser.error("Please select more than 0 points!")
             if feature is not None and (feature <= 0 or feature > 20): # accept max 20 features in c backend processing file
                 parser.error("Please select 1-20 features!")
-            processed, data_point, feature = prepare_dataset(data_point, feature, dataset, header)
+            processed, data_point, feature = prepare_dataset(data_point, feature, dataset, header, dataset_dir)
             shape = (data_point, feature)
             if shape not in prepared_shapes:
                 datasets.append((processed, data_point, feature))
@@ -109,10 +117,6 @@ def run_experiment(args, parser):
             parser.error("Please specify number of features in synthetic mode!")
         if None in data_points or None in features:
             parser.error("'all' is only available in file mode. Use integer sizes in synthetic mode.")
-        experiment_dir = create_experiment_dir(project_dir, args.mode)
-        dataset_dir = experiment_dir / "datasets"
-        dataset_dir.mkdir()
-        generator = relpath(project_dir / "dataset_generator.py", dataset_dir) # from dataset_dir to dataset_generator
         datasets = []
         for data_point, feature in dataset_shapes:
             if data_point is not None and data_point <= 0:
@@ -138,13 +142,12 @@ def run_experiment(args, parser):
             launcher = ["mpiexec", "-n", str(num_processor)]
             for method in ("Pa1", "Pa2"):
                 run_backend(launcher, project_dir / method, dataset, cluster, iterations, processor_dir / method, experiment_dir, method, data_point, feature, num_processor)
-
-    return experiment_dir / "timings.csv"
-
+    
+    return experiment_dir
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     add_run_arguments(parser)
     result_path = run_experiment(parser.parse_args(), parser)
-    visualize_result(result_path)
+    visualize_result(result_path / "timings.csv")
     print("Processing finished!")

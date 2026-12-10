@@ -19,9 +19,9 @@ def main():
     args = parser.parse_args()
     if args.command == "run":
         result_path = run_experiment(args, run_parser)
-        print(f"Timings saved to {result_path}") # need to tell them since it will be difficult to find in folders with same prefix one by one
+        print(f"Running finished! Result is saved in {result_path}") # need to tell them since it will be difficult to find in folders with same prefix one by one
         if args.plot:
-            figures = visualize_result(result_path)
+            figures = visualize_result(result_path / "timings.csv")
         else:
             return
     else:
